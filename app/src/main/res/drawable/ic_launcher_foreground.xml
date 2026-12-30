@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist stylized "SC" monogram / cut-scroll mark -->
+    <path
+        android:pathData="M48,37 C40,37 35,41 35,46 C35,51 40,54 46,55 C52,56 56,59 56,64 C56,69 51,73 43,73 C38,73 34,71 32,68"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="6.5" />
+    <path
+        android:pathData="M78,42 C74,38.5 69,37 64,37 C56,37 51,43 51,55 C51,67 56,73 64,73 C70,73 75,71 78,67"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="6.5" />
+</vector>
