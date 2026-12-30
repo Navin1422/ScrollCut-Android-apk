@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class ScrollCutSettings(
     val instagramEnabled: Boolean = true,
+    val youtubeEnabled: Boolean = true,
     val allowSharedReels: Boolean = true,
     val showBlockFeedback: Boolean = true,
     val debugInspectorEnabled: Boolean = false,
@@ -38,6 +39,7 @@ class ScrollCutPreferences private constructor(context: Context) {
 
     private fun readSettings(): ScrollCutSettings = ScrollCutSettings(
         instagramEnabled = prefs.getBoolean(KEY_INSTAGRAM_ENABLED, true),
+        youtubeEnabled = prefs.getBoolean(KEY_YOUTUBE_ENABLED, true),
         allowSharedReels = prefs.getBoolean(KEY_ALLOW_SHARED_REELS, true),
         showBlockFeedback = prefs.getBoolean(KEY_SHOW_BLOCK_FEEDBACK, true),
         debugInspectorEnabled = prefs.getBoolean(KEY_DEBUG_INSPECTOR, false),
@@ -47,6 +49,10 @@ class ScrollCutPreferences private constructor(context: Context) {
 
     fun setInstagramEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_INSTAGRAM_ENABLED, enabled).apply()
+    }
+
+    fun setYoutubeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_YOUTUBE_ENABLED, enabled).apply()
     }
 
     fun setAllowSharedReels(allow: Boolean) {
@@ -81,6 +87,7 @@ class ScrollCutPreferences private constructor(context: Context) {
     companion object {
         private const val PREFS_NAME = "scrollcut_prefs"
         private const val KEY_INSTAGRAM_ENABLED = "instagram_enabled"
+        private const val KEY_YOUTUBE_ENABLED = "youtube_enabled"
         private const val KEY_ALLOW_SHARED_REELS = "allow_shared_reels"
         private const val KEY_SHOW_BLOCK_FEEDBACK = "show_block_feedback"
         private const val KEY_DEBUG_INSPECTOR = "debug_inspector_enabled"

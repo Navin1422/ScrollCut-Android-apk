@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ScrollCut</string>
-    <string name="accessibility_service_label">ScrollCut Reels Blocker</string>
-    <string name="accessibility_service_description">Detects when you open Instagram Reels and bounces you back to Home. When \"Allow Shared Reels\" is enabled, you can watch a single Reel sent in DMs while blocking scrolling to the next Reel. Runs 100% on-device with no internet access.</string>
+    <string name="accessibility_service_label">ScrollCut Blocker</string>
+    <string name="accessibility_service_description">Detects when you open Instagram Reels or YouTube Shorts and bounces you back to Home. When \"Allow Shared Reels\" is enabled, you can watch a single Reel sent in DMs while blocking scrolling to the next Reel. Runs 100% on-device with no internet access.</string>
 </resources>

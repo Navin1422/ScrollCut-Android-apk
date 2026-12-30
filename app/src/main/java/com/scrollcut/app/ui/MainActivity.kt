@@ -106,7 +106,8 @@ private fun ScrollCutScreen(
     var showInspectorSheet by remember { mutableStateOf(false) }
 
     val serviceReady = serviceConnected || enabledInSettings
-    val protectionActive = serviceReady && settings.instagramEnabled
+    val anyBlockerEnabled = settings.instagramEnabled || settings.youtubeEnabled
+    val protectionActive = serviceReady && anyBlockerEnabled
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -249,11 +250,10 @@ private fun ScrollCutScreen(
                     )
 
                     SettingToggleRow(
-                        title = "Block Feedback Toast",
-                        description = "Show a brief message whenever a Reel or scroll is blocked.",
-                        checked = settings.showBlockFeedback,
-                        enabled = settings.instagramEnabled,
-                        onCheckedChange = viewModel::setShowBlockFeedback
+                        title = "Block YouTube Shorts",
+                        description = "Bounce back to Home when you open the Shorts tab or viewer.",
+                        checked = settings.youtubeEnabled,
+                        onCheckedChange = viewModel::setYoutubeEnabled
                     )
 
                     HorizontalDivider(
@@ -262,12 +262,11 @@ private fun ScrollCutScreen(
                     )
 
                     SettingToggleRow(
-                        title = "Block YouTube Shorts",
-                        description = "Planned for a future release using the same blocker engine.",
-                        checked = false,
-                        enabled = false,
-                        badge = "Coming soon",
-                        onCheckedChange = {}
+                        title = "Block Feedback Toast",
+                        description = "Show a brief message whenever a Reel, Short, or scroll is blocked.",
+                        checked = settings.showBlockFeedback,
+                        enabled = anyBlockerEnabled,
+                        onCheckedChange = viewModel::setShowBlockFeedback
                     )
                 }
             }
@@ -284,7 +283,7 @@ private fun ScrollCutScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     SettingToggleRow(
                         title = "View Inspector (Debug)",
-                        description = "Log detected screens & view IDs locally if Instagram updates its UI.",
+                        description = "Log detected screens & view IDs locally if Instagram or YouTube updates its UI.",
                         checked = settings.debugInspectorEnabled,
                         onCheckedChange = viewModel::setDebugInspectorEnabled
                     )
@@ -320,7 +319,10 @@ private fun ScrollCutScreen(
                 }
                 val statusText = when {
                     !serviceReady -> "Enable Accessibility Service to activate"
-                    protectionActive -> "Instagram Reels blocking is active"
+                    settings.instagramEnabled && settings.youtubeEnabled ->
+                        "Instagram Reels & YouTube Shorts blocking is active"
+                    settings.instagramEnabled -> "Instagram Reels blocking is active"
+                    settings.youtubeEnabled -> "YouTube Shorts blocking is active"
                     else -> "ScrollCut protection is paused"
                 }
 

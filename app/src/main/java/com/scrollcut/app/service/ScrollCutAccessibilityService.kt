@@ -10,6 +10,7 @@ import com.scrollcut.app.blocker.AppBlocker
 import com.scrollcut.app.blocker.BlockerAction
 import com.scrollcut.app.blocker.BlockerContext
 import com.scrollcut.app.blocker.InstagramReelsBlocker
+import com.scrollcut.app.blocker.YouTubeShortsBlocker
 import com.scrollcut.app.data.DebugLogStore
 import com.scrollcut.app.data.ScrollCutPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +30,9 @@ class ScrollCutAccessibilityService : AccessibilityService() {
     private lateinit var preferences: ScrollCutPreferences
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val instagramBlocker = InstagramReelsBlocker()
     private val blockers: Map<String, AppBlocker> = listOf<AppBlocker>(
-        instagramBlocker
+        InstagramReelsBlocker(),
+        YouTubeShortsBlocker()
     ).associateBy { it.targetPackage }
 
     private var activePackage: String? = null
@@ -79,10 +80,11 @@ class ScrollCutAccessibilityService : AccessibilityService() {
         )
 
         val action = blocker.onEvent(event, root, context)
-        executeAction(action, root, settings.showBlockFeedback, now)
+        executeAction(blocker, action, root, settings.showBlockFeedback, now)
     }
 
     private fun executeAction(
+        blocker: AppBlocker,
         action: BlockerAction,
         root: android.view.accessibility.AccessibilityNodeInfo?,
         showFeedback: Boolean,
@@ -92,7 +94,7 @@ class ScrollCutAccessibilityService : AccessibilityService() {
             BlockerAction.None -> Unit
 
             is BlockerAction.NavigateHome -> {
-                val clickedHome = instagramBlocker.clickHomeTab(root)
+                val clickedHome = blocker.clickHomeTab(root)
                 if (!clickedHome) {
                     performGlobalAction(GLOBAL_ACTION_BACK)
                 }

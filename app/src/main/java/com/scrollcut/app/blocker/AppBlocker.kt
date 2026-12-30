@@ -20,4 +20,7 @@ interface AppBlocker {
 
     /** Called when the foreground window moves to a different app. */
     fun onAppLeft()
+
+    /** Attempts to tap the app's visible Home tab node when handling [BlockerAction.NavigateHome]. */
+    fun clickHomeTab(rootNode: AccessibilityNodeInfo?): Boolean = false
 }

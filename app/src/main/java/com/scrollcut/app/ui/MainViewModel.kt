@@ -54,6 +54,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setInstagramEnabled(enabled: Boolean) = prefs.setInstagramEnabled(enabled)
+    fun setYoutubeEnabled(enabled: Boolean) = prefs.setYoutubeEnabled(enabled)
     fun setAllowSharedReels(allow: Boolean) = prefs.setAllowSharedReels(allow)
     fun setShowBlockFeedback(show: Boolean) = prefs.setShowBlockFeedback(show)
     fun setDebugInspectorEnabled(enabled: Boolean) = prefs.setDebugInspectorEnabled(enabled)

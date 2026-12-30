@@ -17,6 +17,9 @@ class InstagramReelsBlocker(
     override val targetPackage: String = INSTAGRAM_PACKAGE
     override val name: String = "Instagram Reels"
 
+    private var lastDebugLogMs: Long = 0L
+    private var lastDebugScreen: InstagramScreen? = null
+
     override fun onEvent(
         event: AccessibilityEvent,
         rootNode: AccessibilityNodeInfo?,
@@ -42,30 +45,42 @@ class InstagramReelsBlocker(
 
         val action = stateMachine.onSnapshot(snapshot, config)
 
-        if (context.settings.debugInspectorEnabled && (
-                event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-                    isReelsScroll ||
-                    action !is BlockerAction.None
+        if (context.settings.debugInspectorEnabled) {
+            val isImportant = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                isReelsScroll ||
+                action !is BlockerAction.None ||
+                screen != lastDebugScreen
+            val periodicElapsed = (context.nowMs - lastDebugLogMs) >= DEBUG_PERIODIC_LOG_MS
+            if (isImportant || periodicElapsed) {
+                lastDebugLogMs = context.nowMs
+                lastDebugScreen = screen
+                val evTag = when (event.eventType) {
+                    AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> "WIN"
+                    AccessibilityEvent.TYPE_VIEW_SCROLLED -> "SCR"
+                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> "CHG"
+                    else -> "EVT${event.eventType}"
+                }
+                val summary = AccessibilityNodeHelpers.collectDebugSummary(rootNode)
+                context.log(
+                    "IG",
+                    "ev=$evTag screen=$screen mode=${stateMachine.mode} scroll=$isReelsScroll idx=$pagerIndex action=${action::class.simpleName} | $summary"
                 )
-        ) {
-            val summary = AccessibilityNodeHelpers.collectDebugSummary(rootNode)
-            context.log(
-                "IG",
-                "screen=$screen mode=${stateMachine.mode} scroll=$isReelsScroll idx=$pagerIndex action=${action::class.simpleName} | $summary"
-            )
+            }
         }
 
         return action
     }
 
     override fun onAppLeft() {
+        lastDebugScreen = null
         stateMachine.reset()
     }
 
-    /** Attempts to tap Instagram's bottom-nav Home tab node. */
-    fun clickHomeTab(rootNode: AccessibilityNodeInfo?): Boolean {
+    /** Attempts to tap Instagram's visible bottom-nav Home tab node. */
+    override fun clickHomeTab(rootNode: AccessibilityNodeInfo?): Boolean {
         var homeNode: AccessibilityNodeInfo? = null
-        AccessibilityNodeHelpers.traverse(rootNode, maxDepth = 16, maxNodes = 200) { node, shortId ->
+        AccessibilityNodeHelpers.traverse(rootNode) { node, shortId ->
+            if (!node.isVisibleToUser) return@traverse false
             val desc = node.contentDescription?.toString()?.trim()
             val matchesId = shortId == "feed_tab"
             val matchesDesc = desc != null && desc.equals("Home", ignoreCase = true) && !node.isSelected
@@ -94,6 +109,9 @@ class InstagramReelsBlocker(
         val fingerprintParts = mutableListOf<String>()
 
         AccessibilityNodeHelpers.traverse(root) { node, shortId ->
+            // Ignore preloaded off-screen pages inside Instagram's swipeable_tab_view_pager.
+            if (!node.isVisibleToUser) return@traverse false
+
             if (shortId != null) {
                 if (shortId in CLIPS_VIEWER_IDS) {
                     scan.hasClipsViewer = true
@@ -247,20 +265,31 @@ class InstagramReelsBlocker(
 
     companion object {
         const val INSTAGRAM_PACKAGE = "com.instagram.android"
+        private const val DEBUG_PERIODIC_LOG_MS = 1_200L
 
         private val CLIPS_PAGER_IDS = setOf(
             "clips_viewer_view_pager",
             "clips_viewer_pager",
             "clips_swipe_refresh_layout",
+            "clips_swipe_refresh_container",
             "reels_viewer_view_pager"
         )
 
+        // Note: Do NOT add root_clips_layout, clips_linear_layout_container, or
+        // clips_footer_mask_container here — Instagram preloads those inside
+        // swipeable_tab_view_pager even on the Explore/Search tab.
         private val CLIPS_VIEWER_IDS = setOf(
             "clips_viewer_root",
+            "clips_viewer_container",
+            "clips_viewer_debug_container",
             "clips_viewer_fragment_container",
+            "clips_viewer_action_bar",
+            "clips_viewer_action_bar_title",
+            "clips_viewer_action_bar_title_container",
             "clips_video_container",
             "clips_viewer_video_layout",
             "clips_media_info_container",
+            "clips_media_component",
             "clips_ufi_component",
             "clips_tab_container"
         )

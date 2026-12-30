@@ -7,8 +7,8 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Limits depth and node visits so Instagram's deep layouts never stall the service.
  */
 object AccessibilityNodeHelpers {
-    private const val MAX_DEPTH = 18
-    private const val MAX_NODES = 220
+    private const val MAX_DEPTH = 26
+    private const val MAX_NODES = 450
 
     /** Extracts the short view ID name after `:id/`, or null if absent. */
     fun shortViewId(node: AccessibilityNodeInfo?): String? {
@@ -62,26 +62,44 @@ object AccessibilityNodeHelpers {
     }
 
     /** Returns a compact summary of visible IDs and descriptions for Debug Inspector mode. */
-    fun collectDebugSummary(root: AccessibilityNodeInfo?, limit: Int = 18): String {
+    fun collectDebugSummary(root: AccessibilityNodeInfo?, limit: Int = 28): String {
         if (root == null) return "root=null"
-        val interesting = LinkedHashSet<String>()
-        traverse(root, maxDepth = 16, maxNodes = 180) { node, shortId ->
+        val visibleIds = LinkedHashSet<String>()
+        val hiddenIds = LinkedHashSet<String>()
+        traverse(root, maxDepth = MAX_DEPTH, maxNodes = MAX_NODES) { node, shortId ->
             if (shortId != null && (
                     shortId.contains("clips", ignoreCase = true) ||
-                        shortId.contains("reel", ignoreCase = true) ||
-                        shortId.contains("direct", ignoreCase = true) ||
-                        shortId.contains("thread", ignoreCase = true) ||
-                        shortId.contains("feed_tab", ignoreCase = true) ||
-                        shortId.contains("tab", ignoreCase = true) ||
-                        shortId.contains("pager", ignoreCase = true)
+                    shortId.contains("reel", ignoreCase = true) ||
+                    shortId.contains("shorts", ignoreCase = true) ||
+                    shortId.contains("pivot", ignoreCase = true) ||
+                    shortId.contains("direct", ignoreCase = true) ||
+                    shortId.contains("thread", ignoreCase = true) ||
+                    shortId.contains("feed_tab", ignoreCase = true) ||
+                    shortId.contains("search", ignoreCase = true) ||
+                    shortId.contains("explore", ignoreCase = true) ||
+                    shortId.contains("viewer", ignoreCase = true) ||
+                    shortId.contains("player", ignoreCase = true) ||
+                    shortId.contains("tab", ignoreCase = true) ||
+                    shortId.contains("pager", ignoreCase = true)
                     )
             ) {
                 val sel = if (node.isSelected) "[sel]" else ""
-                val desc = node.contentDescription?.toString()?.take(18)?.let { "($it)" } ?: ""
-                interesting.add("$shortId$sel$desc")
+                val desc = node.contentDescription?.toString()?.take(20)?.let { "($it)" } ?: ""
+                if (node.isVisibleToUser) {
+                    visibleIds.add("$shortId$sel$desc")
+                } else {
+                    hiddenIds.add("$shortId$sel[hid]$desc")
+                }
             }
-            interesting.size >= limit
+            visibleIds.size >= limit
         }
-        return if (interesting.isEmpty()) "no key ids" else interesting.joinToString(", ")
+        val combined = LinkedHashSet<String>(visibleIds)
+        if (combined.size < limit) {
+            for (h in hiddenIds) {
+                combined.add(h)
+                if (combined.size >= limit) break
+            }
+        }
+        return if (combined.isEmpty()) "no key ids" else combined.joinToString(", ")
     }
 }
