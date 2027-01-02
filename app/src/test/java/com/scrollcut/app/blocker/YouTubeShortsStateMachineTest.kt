@@ -60,4 +60,49 @@ class YouTubeShortsStateMachineTest {
         assertEquals(BlockerAction.None, second)
         assertTrue(third is BlockerAction.NavigateHome)
     }
+
+    @Test
+    fun classify_shortsViewerWithHomeTabStillSelected_returnsShortsViewer() {
+        val screen = classifyYouTubeScreen(
+            YouTubeHierarchyScan(
+                hasShortsViewer = true,
+                hasShortsTabSelected = false,
+                hasHomeTabSelected = true
+            )
+        )
+        assertEquals(YouTubeScreen.SHORTS_VIEWER, screen)
+    }
+
+    @Test
+    fun classify_homeFeedWithoutShortsViewer_returnsHomeFeed() {
+        val screen = classifyYouTubeScreen(
+            YouTubeHierarchyScan(
+                hasShortsViewer = false,
+                hasShortsTabSelected = false,
+                hasHomeTabSelected = true
+            )
+        )
+        assertEquals(YouTubeScreen.HOME_FEED, screen)
+    }
+
+    @Test
+    fun classify_shortsTabSelected_takesPrecedence() {
+        val screen = classifyYouTubeScreen(
+            YouTubeHierarchyScan(
+                hasShortsViewer = true,
+                hasShortsTabSelected = true,
+                hasHomeTabSelected = true
+            )
+        )
+        assertEquals(YouTubeScreen.SHORTS_TAB, screen)
+    }
+
+    @Test
+    fun classify_reelWatchEventClass_returnsShortsViewerEvenIfHomeSelected() {
+        val screen = classifyYouTubeScreen(
+            scan = YouTubeHierarchyScan(hasHomeTabSelected = true),
+            eventClassName = "com.google.android.apps.youtube.app.extensions.reel.watch.fragment.ReelWatchFragment"
+        )
+        assertEquals(YouTubeScreen.SHORTS_VIEWER, screen)
+    }
 }

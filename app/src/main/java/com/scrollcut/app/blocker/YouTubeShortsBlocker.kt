@@ -81,7 +81,18 @@ class YouTubeShortsBlocker(
         context: BlockerContext
     ): BlockerAction {
         val scan = scanHierarchy(rootNode)
-        val screen = classifyScreen(scan, event)
+        var viewerViaFallback = false
+        val effectiveScan = if (!scan.hasShortsViewer && !scan.hasShortsTabSelected &&
+            findVisibleShortsViewerById(rootNode)
+        ) {
+            viewerViaFallback = true
+            scan.copy(hasShortsViewer = true)
+        } else {
+            scan
+        }
+
+        val eventClassName = event.className?.toString().orEmpty()
+        val screen = classifyYouTubeScreen(effectiveScan, eventClassName)
         val action = stateMachine.onSnapshot(
             snapshot = YouTubeSnapshot(timestampMs = context.nowMs, screen = screen),
             enabled = context.settings.youtubeEnabled
@@ -104,7 +115,12 @@ class YouTubeShortsBlocker(
                 val summary = AccessibilityNodeHelpers.collectDebugSummary(rootNode)
                 context.log(
                     "YT",
-                    "ev=$evTag screen=$screen cls=${event.className?.toString().orEmpty().substringAfterLast('.')} action=${action::class.simpleName} | $summary"
+                    "ev=$evTag screen=$screen cls=${eventClassName.substringAfterLast('.')} " +
+                        "homeSel=${effectiveScan.hasHomeTabSelected} " +
+                        "shortsSel=${effectiveScan.hasShortsTabSelected} " +
+                        "viewer=${effectiveScan.hasShortsViewer} " +
+                        "fb=$viewerViaFallback " +
+                        "action=${action::class.simpleName} | $summary"
                 )
             }
         }
@@ -137,27 +153,23 @@ class YouTubeShortsBlocker(
         return AccessibilityNodeHelpers.clickSelfOrAncestor(homeNode)
     }
 
-    private data class HierarchyScan(
-        var hasShortsViewer: Boolean = false,
-        var hasShortsTabSelected: Boolean = false,
-        var hasHomeTabSelected: Boolean = false
-    )
-
-    private fun scanHierarchy(root: AccessibilityNodeInfo?): HierarchyScan {
-        val scan = HierarchyScan()
+    private fun scanHierarchy(root: AccessibilityNodeInfo?): YouTubeHierarchyScan {
+        var hasShortsViewer = false
+        var hasShortsTabSelected = false
+        var hasHomeTabSelected = false
 
         AccessibilityNodeHelpers.traverse(root) { node, shortId ->
             if (!node.isVisibleToUser) return@traverse false
 
             if (shortId != null) {
                 if (shortId in SHORTS_VIEWER_IDS) {
-                    scan.hasShortsViewer = true
+                    hasShortsViewer = true
                 }
                 if (shortId in SHORTS_TAB_IDS && isNodeOrParentSelected(node)) {
-                    scan.hasShortsTabSelected = true
+                    hasShortsTabSelected = true
                 }
                 if (shortId in HOME_TAB_IDS && isNodeOrParentSelected(node)) {
-                    scan.hasHomeTabSelected = true
+                    hasHomeTabSelected = true
                 }
             }
 
@@ -166,39 +178,39 @@ class YouTubeShortsBlocker(
             val label = (node.contentDescription ?: node.text)?.toString()?.trim()
             if (label != null && isNodeOrParentSelected(node) && isInsideBottomBar(node)) {
                 if (label.equals("Shorts", ignoreCase = true)) {
-                    scan.hasShortsTabSelected = true
+                    hasShortsTabSelected = true
                 } else if (label.equals("Home", ignoreCase = true)) {
-                    scan.hasHomeTabSelected = true
+                    hasHomeTabSelected = true
                 }
             }
 
             false
         }
 
-        return scan
+        return YouTubeHierarchyScan(
+            hasShortsViewer = hasShortsViewer,
+            hasShortsTabSelected = hasShortsTabSelected,
+            hasHomeTabSelected = hasHomeTabSelected
+        )
     }
 
-    private fun classifyScreen(scan: HierarchyScan, event: AccessibilityEvent): YouTubeScreen {
-        if (scan.hasShortsTabSelected) {
-            return YouTubeScreen.SHORTS_TAB
+    /**
+     * Native view-ID lookup fallback for cases where the bounded BFS misses a
+     * full-screen Shorts viewer node buried beneath a large attached Home feed tree.
+     */
+    private fun findVisibleShortsViewerById(root: AccessibilityNodeInfo?): Boolean {
+        root ?: return false
+        for (shortId in SHORTS_DIRECT_LOOKUP_IDS) {
+            val matches = try {
+                root.findAccessibilityNodeInfosByViewId("$YOUTUBE_PACKAGE:id/$shortId")
+            } catch (_: RuntimeException) {
+                continue
+            }
+            if (matches != null && matches.any { it.isVisibleToUser }) {
+                return true
+            }
         }
-
-        if (scan.hasShortsViewer && !scan.hasHomeTabSelected) {
-            return YouTubeScreen.SHORTS_VIEWER
-        }
-
-        val cls = event.className?.toString().orEmpty()
-        if (cls.contains("ReelWatch", ignoreCase = true) ||
-            cls.contains("ShortsActivity", ignoreCase = true)
-        ) {
-            return YouTubeScreen.SHORTS_VIEWER
-        }
-
-        if (scan.hasHomeTabSelected) {
-            return YouTubeScreen.HOME_FEED
-        }
-
-        return YouTubeScreen.OTHER
+        return false
     }
 
     private fun isNodeOrParentSelected(node: AccessibilityNodeInfo): Boolean {
@@ -247,9 +259,11 @@ class YouTubeShortsBlocker(
             "reel_player_container",
             "reel_recycler",
             "reel_watch_fragment_root",
+            "reel_watch_fragment_in_pager",
             "reel_watch_root",
             "reel_watch_player",
             "reel_player_overlay_root",
+            "reel_player_overlay_container",
             "reel_player_header",
             "reel_player_info_panel",
             "reel_multi_format_link",
@@ -257,7 +271,52 @@ class YouTubeShortsBlocker(
             "reel_progress_bar",
             "reel_action_bar",
             "reel_dyn_remix_button",
+            "shorts_player_view_container",
             "shorts_container"
         )
+
+        private val SHORTS_DIRECT_LOOKUP_IDS = listOf(
+            "reel_player_page_container",
+            "reel_recycler",
+            "reel_watch_fragment_root",
+            "reel_watch_fragment_in_pager",
+            "reel_watch_player",
+            "reel_player_overlay_root",
+            "reel_player_overlay_container",
+            "shorts_player_view_container"
+        )
     }
+}
+
+internal data class YouTubeHierarchyScan(
+    val hasShortsViewer: Boolean = false,
+    val hasShortsTabSelected: Boolean = false,
+    val hasHomeTabSelected: Boolean = false
+)
+
+internal fun classifyYouTubeScreen(
+    scan: YouTubeHierarchyScan,
+    eventClassName: String = ""
+): YouTubeScreen {
+    if (scan.hasShortsTabSelected) {
+        return YouTubeScreen.SHORTS_TAB
+    }
+
+    // Do not suppress a visible full-screen Shorts viewer when Home remains
+    // selected in pivot_bar (e.g. when a Short is opened from the Home feed shelf).
+    if (scan.hasShortsViewer) {
+        return YouTubeScreen.SHORTS_VIEWER
+    }
+
+    if (eventClassName.contains("ReelWatch", ignoreCase = true) ||
+        eventClassName.contains("ShortsActivity", ignoreCase = true)
+    ) {
+        return YouTubeScreen.SHORTS_VIEWER
+    }
+
+    if (scan.hasHomeTabSelected) {
+        return YouTubeScreen.HOME_FEED
+    }
+
+    return YouTubeScreen.OTHER
 }
